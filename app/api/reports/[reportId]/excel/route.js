@@ -91,6 +91,7 @@ export async function POST(request, { params }) {
       land_number: body.land_number || body.landNumber || '',
       research_date: body.research_date || body.researchDate || '',
       summary: body.summary || null,
+      research_evidence: body.research_evidence || body.summary?._research_evidence,
       report_text: body.report_text || body.reportText || '',
     };
 

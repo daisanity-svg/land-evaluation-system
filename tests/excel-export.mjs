@@ -316,3 +316,23 @@ assert.equal(verifiedSheet.getCell('G20').value,'未取得期間均價');
 const {reportForOutput}=await import('../lib/reportData.mjs');
 assert.match(reportForOutput(verifiedInput).report_text,/成交價格：53.9444萬／坪/);
 assert.doesNotMatch(reportForOutput(verifiedInput).report_text,/成交價格：住宅約60萬/);
+
+const previousYear={...verifiedInput,research_date:'2027-02-01',research_evidence:{comparables:[{...annual,market_scope:{...annual.market_scope,date_to:'2026-12-31'}}]}};
+const rounded={...previousYear,report_text:reportText.replace('案子規劃：偉築建設','累計已售戶數：55戶\n全案戶數：66戶\n銷售率：97%\n坪數：18.4–25.6坪\n案子規劃：偉築建設')};
+const priorSheet=await load(rounded);
+assert.equal(priorSheet.getCell('F19').value,'18-26坪');
+assert.match(priorSheet.getCell('J19').value,/115年成交3筆\n銷售率：83%\n已售／全案：55戶／66戶/);
+assert.match(reportForOutput(rounded).report_text,/銷售率：83%/);
+assert.doesNotMatch(reportForOutput(rounded).report_text,/銷售率：97%/);
+const recordsOnly={...rounded,report_text:rounded.report_text.replace('累計已售戶數：55戶','全案成交筆數：55筆')};
+assert.match((await load(recordsOnly)).getCell('J19').value,/銷售率：待複核/);
+const stale={...verifiedInput,research_date:'2026-09-01'};
+assert.equal((await load(stale)).getCell('G19').value,'未取得期間均價');
+
+// Exercise the same request adapter used by the homepage download button.
+const {POST:excelPost}=await import('../app/api/reports/[reportId]/excel/route.js');
+const routeBook=new ExcelJS.Workbook();
+const response=await excelPost(new Request('http://localhost/api/reports/regression/excel',{method:'POST',body:JSON.stringify(rounded)}),{params:Promise.resolve({reportId:'regression'})});
+assert.equal(response.status,200);
+await routeBook.xlsx.load(await response.arrayBuffer());
+for(const key of ['F19','G19','H19','J19'])assert.equal(routeBook.worksheets[0].getCell(key).value,priorSheet.getCell(key).value);
