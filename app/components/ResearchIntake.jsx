@@ -1,11 +1,13 @@
 'use client';
-import {DIRECTIONS,MAX_COMPARABLES} from '../../lib/researchIntake.mjs';
+import {directionNotes,MAX_COMPARABLES} from '../../lib/researchIntake.mjs';
 
-const hints={東:'例如：臨○○路約 8 公尺',南:'例如：鄰三層透天',西:'例如：鄰空地',北:'例如：臨○○巷'};
 export function SiteFrontage({value={},onChange,disabled}){
- return <fieldset className="site-directions" disabled={disabled}><legend>基地四向現況（選填）</legend>
-  {DIRECTIONS.map(side=><label className="field" key={side}><span>{side}向</span><input maxLength={250} value={value.sides?.[side]||''} onChange={e=>onChange({...value,sides:{...value.sides,[side]:e.target.value}})} placeholder={hints[side]}/></label>)}
-  {value.notes?.trim()&&<p className="muted">舊版四向紀錄（保留）：{value.notes}</p>}
+ const {sides,...rest}=value;
+ const text=!sides&&typeof rest.notes==='string'?rest.notes:directionNotes(value);
+ return <fieldset className="site-directions" disabled={disabled}>
+  <label className="field"><span>東、西、南、北向一併填寫（選填）</span>
+   <textarea rows={3} maxLength={3000} value={text} onChange={e=>onChange({...rest,notes:e.target.value})} placeholder="例如：東側臨復興街，西側鄰空地，南側鄰透天，北側臨巷道。"/>
+  </label>
  </fieldset>;
 }
 
