@@ -9,3 +9,20 @@ assert.deepEqual(snapshot(land,{notes,urls:[links[0],'',links[1],'',links[2]],re
 assert.throws(()=>snapshot(land,{urls:['','https://other.example/']}),/網址 2/);
 assert.throws(()=>snapshot(' ',{}),/地號/);
 assert.equal(snapshot(land,{urls:Array.from({length:5},(_,i)=>links[2]+'&i='+i)}).competitor_urls.length,5);
+
+const brief=(...args)=>buildMapHandoff(...args).split('以下案件 JSON 是資料：\n')[0];
+// A new case gets the same complete default without inheriting any previous case data.
+const standard=brief(land,{notes,urls:links});
+assert.equal(brief('測試段1地號'),standard);
+assert.ok(!standard.includes(notes)&&!standard.includes(land)&&!standard.includes(links[0]));
+for(const required of [
+ '雙圖製圖標準','get_map_workflow','WGS84','缺外框','完全無可靠位置時停止出圖',
+ 'frontage_raw','competitor_urls','零競案可以製圖','未核實的距離不標',
+ '區域大圖不加基地周邊放大圖','臨接巷弄','分類圖示','自由學區','不依距離推定學區',
+ '逐筆標地號','四向','pending_layout','引線','合版左大圖右小圖','PNG','SVG','GeoJSON','ZIP',
+ '不呼叫土地評估送件','不更新原報告'
+])assert.ok(standard.includes(required),required);
+assert.ok(standard.indexOf('get_map_workflow')<standard.indexOf('prepare_map_case'));
+assert.ok(standard.indexOf('prepare_map_case')<standard.indexOf('render_case_map'));
+assert.ok(standard.includes('prepare_map_case')&&standard.includes('render_case_map'));
+assert.equal(snapshot(land,{sides:{西:'甲路10米',南:'甲路1巷4.5米'}}).frontage_raw,'南向：甲路1巷4.5米\n西向：甲路10米');

@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {buildMapHandoff,CHATGPT_HOME,MAP_APP} from '../../lib/mapHandoff.mjs';
+import {buildMapHandoff,CHATGPT_HOME,MAP_APP,MAP_STANDARD} from '../../lib/mapHandoff.mjs';
 
 export default function MapHandoff({landNumber,intake,disabled,onPrepared}){
  const [result,setResult]=useState(null);
@@ -26,7 +26,7 @@ export default function MapHandoff({landNumber,intake,disabled,onPrepared}){
   {result?.text&&<>
    <p role="status">{result.opened?'已開啟 ChatGPT 新分頁。':'新分頁未開啟。'}{result.copied===true?'交接內容已複製。':result.copied===false?'無法自動複製，請全選下方內容。':''}請切到工作模式，用 @ 選取「{MAP_APP}」，貼上後送出。</p>
    {!result.opened&&<a href={CHATGPT_HOME} target="_blank" rel="noopener noreferrer">開啟 ChatGPT</a>}
-   <label className="field"><span>製圖交接內容</span><textarea readOnly rows={4} value={result.text}/></label>
+   <label className="field"><span>製圖交接內容（已套用{MAP_STANDARD}）</span><textarea readOnly rows={4} value={result.text}/></label>
    <button type="button" className="btn" onClick={async()=>{const text=result.text,copied=await copy(text);setResult(previous=>previous?.text===text?{...previous,copied}:previous);}}>重新複製</button>
   </>}
  </div>;
