@@ -154,7 +154,7 @@ export default function Page(){
       <label className="field"><span>業主提供的土地面積 <small>選填</small></span><input aria-describedby="owner-area-hint" disabled={!!busy} maxLength={80} value={ownerArea} onChange={e=>{const ownerArea=e.target.value;setForm(old=>({...old,researchIntake:{...intakeFor(old),land:old.landNumber.trim(),ownerArea}}));}} placeholder="例如：350 坪 或 1,157 ㎡"/></label>
       <p id="owner-area-hint" className="muted">請填這次全部地號的合計並保留單位。不確定就留空，調研時再核對。</p>
      </div>
-     <details className="utility-details"><summary>補充案件資料（選填）</summary>
+     <details className="utility-details"><summary>基地四向現況</summary>
       <SiteFrontage value={intakeFor(form)} disabled={!!busy} onChange={changeIntake}/>
      </details>
      <details className="utility-details"><summary>補錄官方截圖（選填）</summary>
