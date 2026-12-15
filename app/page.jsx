@@ -5,7 +5,7 @@ import './intake-ux.css';
 import ReportSkeleton from './components/ReportSkeleton.jsx';
 import MapHandoff from './components/MapHandoff.jsx';
 import { intakePrompt, intakeUrls } from '../lib/researchIntake.mjs';
-import ResearchIntake from './components/ResearchIntake.jsx';
+import ResearchIntake, {SiteFrontage} from './components/ResearchIntake.jsx';
 import {OWNER_DATA_POLICY} from '../lib/researchProcessPolicy.mjs';
 import {RESEARCH_RECOVERY_POLICY} from '../lib/researchRecoveryPolicy.mjs';
 import {canonicalSummary,reportForOutput,priceCards,researchBlocked} from '../lib/reportData.mjs';
@@ -15,7 +15,7 @@ import {fieldBlock} from '../lib/reportFields.mjs';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
 import ReportAdjustments from './components/ReportAdjustments.jsx';
-import ParcelObservation from './components/ParcelObservation.jsx';
+import OwnerScreenshot from './components/OwnerScreenshot.jsx';
 import ParcelLocation from './components/ParcelLocation.jsx';
 import { validateTemplate } from '../lib/reportTemplate.mjs';
 import { assessReportQuality } from '../lib/reportQuality.mjs';
@@ -127,13 +127,16 @@ export default function Page(){
  async function downloadExcel(){if(!hasReport||busy)return;const saved=prepareExport();if(!saved)return;setBusy('excel');try{setSyncMessage('正在產生 Excel 簡表。');const response=await fetch(`/api/reports/${encodeURIComponent(saved.report_id)}/excel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(saved),signal:AbortSignal.timeout(65000)});const blob=await checkedArtifact(response,'xlsx');offerDownload(blob,'xlsx',`${fileName({...form,client:saved.client,landNumber:saved.land_number,researchDate:saved.research_date})}_土地評估簡表.xlsx`);setSyncMessage('Excel 已產生並送交瀏覽器下載；若未取得檔案，請點下方下載連結。')}catch(error){setSyncMessage('Excel輸出失敗：'+error.message)}finally{setBusy('')}}
  const quality=hasReport?assessReportQuality({report_text:form.reportText,summary:form.summary,land_number:form.landNumber,research_date:form.researchDate},{sourceChecks:form.summary?._source_checks||[]}):null;
  const [mapStartedFor,setMapStartedFor]=useState(null);
- const started=Boolean(waiting||lastLink||hasReport||mapStartedFor===reportId+form.landNumber);
- const mapPrepared=mapStartedFor===reportId+form.landNumber;
+ const mapKey=JSON.stringify([reportId,form.landNumber,intakeFor(form)]);
+ const mapPrepared=mapStartedFor===mapKey;
+ const started=Boolean(waiting||lastLink||hasReport||mapPrepared);
  const steps=[
   ['填基地','case-intake',canOpen?'基本資料已填':'填業主與地號',canOpen?2:0],
   ['調研／製圖','case-actions',waiting?'等候調研回傳':mapPrepared?'製圖交接已準備':'兩項可分開做',started?1:0],
   ['報告與下載','case-report',hasReport?'可查看報告':'等候報告',hasReport?2:0]];
  const ownerArea=intakeFor(form).ownerArea||'';
+ const changeIntake=value=>setForm(old=>old.landNumber.trim()===form.landNumber.trim()?{...old,researchIntake:{...value,land:old.landNumber.trim()}}:old);
+ const imageKey=JSON.stringify([reportId,form.landNumber.trim()]);
  const dateOk=/^\d{4}-\d{2}-\d{2}$/.test(form.researchDate)&&Number.isFinite(Date.parse(form.researchDate))&&new Date(form.researchDate).toISOString().slice(0,10)===form.researchDate;
  const locked=!canOpen||!dateOk||!!busy;
  const unlock=busy?'請等目前的操作完成。':!canOpen?'填完配合業主與標的地號後即可開始調研或製圖。':'請輸入有效的調研日期（年-月-日）。';
@@ -147,14 +150,18 @@ export default function Page(){
     <div className="panel-body simple-form">
      <div className="quick-intake">
       <label className="field"><span>配合業主 <small>必填</small></span><input required disabled={!!busy} value={form.client} onChange={e=>setField('client',e.target.value)} placeholder="例如：弘峻建設"/></label>
-      <label className="field"><span>標的地號 <small>必填</small></span><textarea required disabled={!!busy} rows={2} value={form.landNumber} onChange={e=>setField('landNumber',e.target.value)} placeholder="例如：新北市蘆洲區光華段1442、1442-1地號"/></label>
+      <label className="field"><span>標的地號 <small>必填</small></span><textarea id="target-land-number" required disabled={!!busy} rows={2} value={form.landNumber} onChange={e=>setField('landNumber',e.target.value)} placeholder="例如：新北市蘆洲區光華段1442、1442-1地號"/></label>
       <label className="field"><span>業主提供的土地面積 <small>選填</small></span><input aria-describedby="owner-area-hint" disabled={!!busy} maxLength={80} value={ownerArea} onChange={e=>{const ownerArea=e.target.value;setForm(old=>({...old,researchIntake:{...intakeFor(old),land:old.landNumber.trim(),ownerArea}}));}} placeholder="例如：350 坪 或 1,157 ㎡"/></label>
       <p id="owner-area-hint" className="muted">請填這次全部地號的合計並保留單位。不確定就留空，調研時再核對。</p>
      </div>
      <details className="utility-details"><summary>補充案件資料（選填）</summary>
-      <label className="field"><span>調研日期（預設今天）</span><input type="text" disabled={!!busy} placeholder="YYYY-MM-DD" maxLength={10} value={form.researchDate} onChange={e=>setField('researchDate',e.target.value)}/></label>
-      <ParcelLocation landNumber={form.landNumber} onResolved={lookup=>setForm(old=>old.landNumber.trim()===lookup.input?{...old,parcelLookup:lookup}:old)}/>
-      <ResearchIntake value={intakeFor(form)} disabled={!!busy} onChange={value=>setField('researchIntake',{...value,land:form.landNumber.trim()})}><ParcelObservation key={reportId} payload={checkpointPayload(form,reportId)} onRecorded={p=>setForm(old=>({...old,researchEvidence:p.research_evidence,reportText:p.report_text,summary:{...(p.summary||{}),_research_evidence:p.research_evidence}}))}/></ResearchIntake>
+      <SiteFrontage value={intakeFor(form)} disabled={!!busy} onChange={changeIntake}/>
+     </details>
+     <details className="utility-details"><summary>補錄官方截圖（選填）</summary>
+      <OwnerScreenshot key={imageKey} caseKey={imageKey} disabled={!form.landNumber.trim()||!!busy}/>
+     </details>
+     <details className="utility-details"><summary>指定競案網址（選填）</summary>
+      <ResearchIntake value={intakeFor(form)} disabled={!!busy} onChange={changeIntake}/>
      </details>
     </div>
    </section>
@@ -167,11 +174,12 @@ export default function Page(){
        <button className="btn primary start-research" onClick={openGpt} aria-describedby={locked?"launch-unlock":undefined} disabled={locked}>{hasReport?'接續本案調研':'前往 ChatGPT 開始調研'}</button>
       </div>
       <div className="launch-card"><h3>地圖製作</h3><p className="muted">開啟 ChatGPT 並複製本案製圖指令。切到工作模式貼上；地圖留在製圖對話。</p>
-       <MapHandoff onPrepared={()=>setMapStartedFor(reportId+form.landNumber)} disabled={locked} key={JSON.stringify([reportId,form.landNumber,intakeFor(form)])} landNumber={form.landNumber} intake={intakeFor(form)}/>
+       <MapHandoff onPrepared={()=>setMapStartedFor(mapKey)} disabled={locked} key={mapKey} landNumber={form.landNumber} intake={intakeFor(form)}/>
       </div>
      </div>
      <div className="sync-box" role="status" aria-live="polite"><strong>調研回傳狀態</strong><p>{waiting||lastLink||hasReport||busy==='research'||syncMessage!=='尚未開始等待 GPT 回傳。'?syncMessage:'尚未開始調研。'}</p>{lastLink&&<a className="fallback-link" href={lastLink} target="_blank" rel="noreferrer">重新開啟本案調研</a>}</div>
      <details className="utility-details"><summary>調研備援與進階工具</summary>
+      <ParcelLocation landNumber={form.landNumber} onResolved={lookup=>setForm(old=>old.landNumber.trim()===lookup.input?{...old,parcelLookup:lookup}:old)}/>
       <div className="ux-utilities"><button className="btn" onClick={()=>checkReturnedReport(false)} disabled={!!busy}>檢查／載入回傳</button><button className="btn" onClick={copyPrompt} disabled={locked}>{copied?'指令已複製':'複製完整調研指令'}</button><a href={`/research-workbench?case=${encodeURIComponent(reportId)}&land=${encodeURIComponent(form.landNumber)}`}>開啟調研工作台</a></div>
       <details className="utility-details home-prompt"><summary>查看完整調研指令</summary><label className="field"><span className="visually-hidden">完整送件指令</span><textarea rows={8} readOnly value={prompt}/></label></details>
      </details>
