@@ -1,6 +1,7 @@
 'use client';
 import { createPortal } from 'react-dom';
 import './home-document.css';
+import './intake-ux.css';
 import ReportSkeleton from './components/ReportSkeleton.jsx';
 import MapHandoff from './components/MapHandoff.jsx';
 import { intakePrompt, intakeUrls } from '../lib/researchIntake.mjs';
@@ -127,55 +128,70 @@ export default function Page(){
  const quality=hasReport?assessReportQuality({report_text:form.reportText,summary:form.summary,land_number:form.landNumber,research_date:form.researchDate},{sourceChecks:form.summary?._source_checks||[]}):null;
  const [mapStartedFor,setMapStartedFor]=useState(null);
  const started=Boolean(waiting||lastLink||hasReport||mapStartedFor===reportId+form.landNumber);
- const statusLabels=['未開始','進行中','已完成'];
- const steps=[['案件資料','case-intake',canOpen?2:form.client.trim()||form.landNumber.trim()?1:0],['調研與製圖','case-actions',hasReport?2:started?1:0],['評估報告','case-report',hasReport?2:waiting?1:0]];
+ const mapPrepared=mapStartedFor===reportId+form.landNumber;
+ const steps=[
+  ['填基地','case-intake',canOpen?'基本資料已填':'填業主與地號',canOpen?2:0],
+  ['調研／製圖','case-actions',waiting?'等候調研回傳':mapPrepared?'製圖交接已準備':'兩項可分開做',started?1:0],
+  ['報告與下載','case-report',hasReport?'可查看報告':'等候報告',hasReport?2:0]];
+ const ownerArea=intakeFor(form).ownerArea||'';
  const dateOk=/^\d{4}-\d{2}-\d{2}$/.test(form.researchDate)&&Number.isFinite(Date.parse(form.researchDate))&&new Date(form.researchDate).toISOString().slice(0,10)===form.researchDate;
  const locked=!canOpen||!dateOk||!!busy;
  const unlock=busy?'請等目前的操作完成。':!canOpen?'填完配合業主與標的地號後即可開始調研或製圖。':'請輸入有效的調研日期（年-月-日）。';
  return <main className="app-shell streamlined-app land-workspace">
   <div className="print-fixed-footer"><span>DESIGN BY DAI YI SYUAN</span><strong>丸獸品牌整合行銷</strong></div>
   {homeHeader&&createPortal(<><h1 className="home-title" style={{whiteSpace:'normal'}}>丸獸品牌整合行銷｜<wbr/>土地評估系統</h1><div className="home-header-actions"><p className="workspace-status" role="status">{storageState}</p><button className="btn" onClick={reset} disabled={!!busy}>新增評估</button>{busy&&<small>目前的操作完成後即可新增。</small>}</div></>,homeHeader)}
-  <nav aria-label="評估流程" className="workspace-nav workflow-steps no-print">{steps.map(([label,id,state],i)=><a key={id} href={'#'+id} data-state={state} aria-current={i===(hasReport?2:canOpen?1:0)?'step':undefined}><span className="step-number">{String(i+1).padStart(2,'0')}</span><strong>{label}</strong><small>{statusLabels[state]}</small></a>)}</nav>
+  <nav aria-label="評估流程" className="workspace-nav workflow-steps no-print">{steps.map(([label,id,detail,state],i)=><a key={id} href={'#'+id} data-state={state} aria-current={i===(hasReport?2:canOpen?1:0)?'step':undefined}><span className="step-number">{String(i+1).padStart(2,'0')}</span><strong>{label}</strong><small>{detail}</small></a>)}</nav>
   <section className="workflow-grid document-flow">
    <section id="case-intake" className="panel input-panel">
-    <div className="panel-header compact"><p className="eyebrow small">01 / 案件資料</p><h2>案件基本資料</h2><p className="muted">先填業主、日期與地號；基地現況和競案可稍後補上。</p></div>
+    <div className="panel-header compact"><p className="eyebrow small">01 / 案件資料</p><h2>案件基本資料</h2><p className="muted">填業主和完整地號就可以開始。業主有給土地面積再填。</p></div>
     <div className="panel-body simple-form">
-     <div className="case-fields"><label className="field"><span>配合業主</span><input value={form.client} onChange={e=>setField('client',e.target.value)} placeholder="例如：弘峻建設"/></label>
-     <label className="field"><span>調研日期</span><input type="text" inputMode="text" placeholder="YYYY-MM-DD" maxLength={10} value={form.researchDate} onChange={e=>setField('researchDate',e.target.value)}/></label>
-     <label className="field"><span>標的地號</span><textarea rows={3} value={form.landNumber} onChange={e=>setField('landNumber',e.target.value)} placeholder="例如：桃園市中壢區中運段162、163地號"/></label></div>
-     <ParcelLocation landNumber={form.landNumber} onResolved={lookup=>setForm(old=>old.landNumber.trim()===lookup.input?{...old,parcelLookup:lookup}:old)}/>
-     <dl className="document-case-values" aria-label="基地資料">{[['標的位置',['基地位置','標的位置']],['土地分區',['土地分區','使用分區']],['基地面積',['基地面積','土地面積']],['法定建蔽率',['法定建蔽率','建蔽率']],['法定容積率',['法定容積率','容積率']],['臨路條件',['臨路條件']],['學區',['學區','學區資訊']],['里別',['里別']]].map(([label,aliases])=>{const v=fieldBlock(form.reportText,aliases);return <div key={label}><dt>{label}</dt><dd>{v||<span className="pending-data">待核實</span>}</dd></div>})}</dl>
-     <ResearchIntake value={intakeFor(form)} disabled={!!busy} onChange={value=>setField('researchIntake',{...value,land:form.landNumber.trim()})}><ParcelObservation key={reportId} payload={checkpointPayload(form,reportId)} onRecorded={p=>setForm(old=>({...old,researchEvidence:p.research_evidence,reportText:p.report_text,summary:{...(p.summary||{}),_research_evidence:p.research_evidence}}))}/></ResearchIntake>
+     <div className="quick-intake">
+      <label className="field"><span>配合業主 <small>必填</small></span><input required disabled={!!busy} value={form.client} onChange={e=>setField('client',e.target.value)} placeholder="例如：弘峻建設"/></label>
+      <label className="field"><span>標的地號 <small>必填</small></span><textarea required disabled={!!busy} rows={2} value={form.landNumber} onChange={e=>setField('landNumber',e.target.value)} placeholder="例如：新北市蘆洲區光華段1442、1442-1地號"/></label>
+      <label className="field"><span>業主提供的土地面積 <small>選填</small></span><input aria-describedby="owner-area-hint" disabled={!!busy} maxLength={80} value={ownerArea} onChange={e=>{const ownerArea=e.target.value;setForm(old=>({...old,researchIntake:{...intakeFor(old),land:old.landNumber.trim(),ownerArea}}));}} placeholder="例如：350 坪 或 1,157 ㎡"/></label>
+      <p id="owner-area-hint" className="muted">請填這次全部地號的合計並保留單位。不確定就留空，調研時再核對。</p>
+     </div>
+     <details className="utility-details"><summary>補充案件資料（選填）</summary>
+      <label className="field"><span>調研日期（預設今天）</span><input type="text" disabled={!!busy} placeholder="YYYY-MM-DD" maxLength={10} value={form.researchDate} onChange={e=>setField('researchDate',e.target.value)}/></label>
+      <ParcelLocation landNumber={form.landNumber} onResolved={lookup=>setForm(old=>old.landNumber.trim()===lookup.input?{...old,parcelLookup:lookup}:old)}/>
+      <ResearchIntake value={intakeFor(form)} disabled={!!busy} onChange={value=>setField('researchIntake',{...value,land:form.landNumber.trim()})}><ParcelObservation key={reportId} payload={checkpointPayload(form,reportId)} onRecorded={p=>setForm(old=>({...old,researchEvidence:p.research_evidence,reportText:p.report_text,summary:{...(p.summary||{}),_research_evidence:p.research_evidence}}))}/></ResearchIntake>
+     </details>
     </div>
    </section>
    <section id="case-actions" className="panel launch-panel">
-    <div className="panel-header compact"><p className="eyebrow small">02 / 調研與製圖</p><h2>開始工作</h2><p className="muted">兩項工作可分開啟動，共用本案資料。</p></div>
+    <div className="panel-header compact"><p className="eyebrow small">02 / 調研與製圖</p><h2>調研與製圖</h2><p className="muted">兩項工作可分開啟動，共用本案資料。</p></div>
     <div className="panel-body simple-form">
-     <div className="launch-card"><h3>土地調研</h3><p className="muted">查核基地與競案，完成後回傳報告。</p>
-
-     </div><div className="launch-card"><h3>地圖製作</h3><p className="muted">另開 ChatGPT 對話，成果留在製圖對話。</p>
-</div>
-     <a href={`/research-workbench?case=${encodeURIComponent(reportId)}&land=${encodeURIComponent(form.landNumber)}`}>調研工作台與檢查點</a><p className="muted launch-help">開啟 ChatGPT 後，選取「{LAND_MCP_APP_NAME}」並送出。完成後回到本頁查看。</p>
-     <div className="sync-box" role="status" aria-live="polite"><strong>回傳狀態</strong><p>{syncMessage}</p>{lastLink&&<a className="fallback-link" href={lastLink} target="_blank" rel="noreferrer">重新開啟本案 ChatGPT 對話</a>}</div>
-     <details className="utility-details home-prompt"><summary>完整送件指令</summary><label className="field"><span className="visually-hidden">完整送件指令</span><textarea rows={8} readOnly value={prompt}/></label></details>
      {locked&&<p className="muted" id="launch-unlock">{unlock}</p>}
-     <div className="home-actions">
-<button className="btn" onClick={()=>checkReturnedReport(false)} disabled={!!busy}>檢查／載入回傳</button><button className="btn" onClick={copyPrompt}>{copied?'提示詞已複製':'複製完整提示詞'}</button>     <button className="btn primary start-research" onClick={openGpt} aria-describedby={locked?"launch-unlock":undefined} disabled={locked}>{hasReport?'接續本案調研':'前往 ChatGPT 開始調研'}</button>     <MapHandoff onPrepared={()=>setMapStartedFor(reportId+form.landNumber)} disabled={locked} key={reportId+form.landNumber} landNumber={form.landNumber} intake={intakeFor(form)}/></div>
+     <div className="action-pair">
+      <div className="launch-card"><h3>土地調研</h3><p className="muted">開啟 ChatGPT 並帶入調研指令。完成後回到本頁查看報告。</p>
+       <button className="btn primary start-research" onClick={openGpt} aria-describedby={locked?"launch-unlock":undefined} disabled={locked}>{hasReport?'接續本案調研':'前往 ChatGPT 開始調研'}</button>
+      </div>
+      <div className="launch-card"><h3>地圖製作</h3><p className="muted">開啟 ChatGPT 並複製本案製圖指令。切到工作模式貼上；地圖留在製圖對話。</p>
+       <MapHandoff onPrepared={()=>setMapStartedFor(reportId+form.landNumber)} disabled={locked} key={JSON.stringify([reportId,form.landNumber,intakeFor(form)])} landNumber={form.landNumber} intake={intakeFor(form)}/>
+      </div>
+     </div>
+     <div className="sync-box" role="status" aria-live="polite"><strong>調研回傳狀態</strong><p>{waiting||lastLink||hasReport||busy==='research'||syncMessage!=='尚未開始等待 GPT 回傳。'?syncMessage:'尚未開始調研。'}</p>{lastLink&&<a className="fallback-link" href={lastLink} target="_blank" rel="noreferrer">重新開啟本案調研</a>}</div>
+     <details className="utility-details"><summary>調研備援與進階工具</summary>
+      <div className="ux-utilities"><button className="btn" onClick={()=>checkReturnedReport(false)} disabled={!!busy}>檢查／載入回傳</button><button className="btn" onClick={copyPrompt} disabled={locked}>{copied?'指令已複製':'複製完整調研指令'}</button><a href={`/research-workbench?case=${encodeURIComponent(reportId)}&land=${encodeURIComponent(form.landNumber)}`}>開啟調研工作台</a></div>
+      <details className="utility-details home-prompt"><summary>查看完整調研指令</summary><label className="field"><span className="visually-hidden">完整送件指令</span><textarea rows={8} readOnly value={prompt}/></label></details>
+     </details>
     </div>
    </section>
    <section id="case-report" className="panel preview-panel">
-    <div className="panel-header preview-header"><div><p className="eyebrow small">03 / 評估成果</p><h2>土地評估報告</h2><p className="muted">{hasReport?'閱讀報告，或下載檔案留存。':'調研完成並回傳後，報告會出現在這裡。'}</p></div>
+    <div className="panel-header preview-header"><div><p className="eyebrow small">03 / 評估成果</p><h2>報告與下載</h2><p className="muted">{hasReport?'閱讀報告，或下載檔案留存。':'調研完成並回傳後，報告會出現在這裡。'}</p></div>
 
     </div>
     <div className="report-controls no-print">
      {hasReport&&<div className="quality-note" role="status"><strong>{quality.label}</strong><p>{quality.missing_core_fields.length?`尚待確認：${quality.missing_core_fields.join('、')}`:'內容已檢查；來源仍依主代理實際查閱核對。'}</p></div>}
      <div aria-label="已產生的檔案">{Object.entries(exportFiles).map(([kind,file])=><p key={kind}><a href={file.url} download={file.name}>重新下載 {kind==='pdf'?'PDF':'Excel 簡表'}</a><span>（本頁有效；修改報告後請重新產生）</span></p>)}</div>
+     <div className="toolbar export-toolbar no-print" aria-label="報告輸出"><button aria-describedby={!hasReport||busy?"export-unlock":undefined} className="btn" onClick={printPdf} disabled={!hasReport||!!busy}>輸出 PDF</button><button aria-describedby={!hasReport||busy?"export-unlock":undefined} className="btn primary" onClick={downloadExcel} disabled={!hasReport||!!busy}>{busy==='excel'?'正在產生…':'下載 Excel 簡表'}</button>{(!hasReport||busy)&&<p id="export-unlock" className="muted">{busy?'請等目前的操作完成。':'載入本案評估報告後，即可輸出 PDF 或下載 Excel 簡表。'}</p>}</div>
+     {hasReport&&<details className="utility-details"><summary>查看已回傳的基地資料</summary><dl className="document-case-values" aria-label="基地資料">{[['標的位置',['基地位置','標的位置']],['土地分區',['土地分區','使用分區']],['基地面積',['基地面積','土地面積']],['法定建蔽率',['法定建蔽率','建蔽率']],['法定容積率',['法定容積率','容積率']],['臨路條件',['臨路條件']],['學區',['學區','學區資訊']],['里別',['里別']]].map(([label,aliases])=>{const v=fieldBlock(form.reportText,aliases);return <div key={label}><dt>{label}</dt><dd>{v||<span className="pending-data">待核實</span>}</dd></div>})}</dl></details>}
      <details className="utility-details" open={manualOpen} onToggle={e=>setManualOpen(e.currentTarget.open)}><summary>手動貼回或修改報告</summary><div className="paste-area"><label className="field"><span>完整報告或回傳資料</span><textarea rows={8} value={form.reportText} onChange={e=>setField('reportText',e.target.value)} placeholder="貼上從 01｜案件摘要 到 12｜結論的完整報告，或完整回傳 JSON。"/></label><button className="btn" onClick={savePastedReturn} disabled={!hasReport||!!busy}>儲存並載入報告</button>{(!hasReport||busy)&&<p className="muted">{busy?"請等目前的操作完成。":"貼上完整報告或回傳資料後，即可儲存。"}</p>}</div></details>
      {hasReport&&<ReportAdjustments key={reportId} text={form.reportText} onApply={text=>{setForm(old=>({...old,reportText:text,summary:null}));setSyncMessage('調整已套用；請重新核實修改項目後再正式送件。');}}/>}
      {hasReport&&<div className="report-tabs"><button className={viewMode==='card'?'active':''} onClick={()=>setViewMode('card')}>業主閱讀版</button><button className={viewMode==='raw'?'active':''} onClick={()=>setViewMode('raw')}>原文版</button><button onClick={copyReport}>複製全文</button></div>}
     </div>
-    {hasReport?(viewMode==='card'?<Report text={form.reportText} form={form}/>:<article className="report-paper raw-paper"><div className="report-brand-row"><div className="report-brand-title">丸獸品牌整合行銷｜原文版</div></div><pre className="text-report">{form.reportText}</pre></article>):<ReportSkeleton/>}
-     <div className="toolbar export-toolbar no-print" aria-label="報告輸出"><button aria-describedby={!hasReport||busy?"export-unlock":undefined} className="btn" onClick={printPdf} disabled={!hasReport||!!busy}>輸出 PDF</button><button aria-describedby={!hasReport||busy?"export-unlock":undefined} className="btn primary" onClick={downloadExcel} disabled={!hasReport||!!busy}>{busy==='excel'?'正在產生…':'下載 Excel 圖表'}</button>{(!hasReport||busy)&&<p id="export-unlock" className="muted">{busy?'請等目前的操作完成。':'載入本案評估報告後，即可輸出 PDF 或下載 Excel 簡表。'}</p>}</div>
+    {hasReport?(viewMode==='card'?<Report text={form.reportText} form={form}/>:<article className="report-paper raw-paper"><div className="report-brand-row"><div className="report-brand-title">丸獸品牌整合行銷｜原文版</div></div><pre className="text-report">{form.reportText}</pre></article>):<details className="utility-details blank-report-preview"><summary>預覽報告版型</summary><ReportSkeleton/></details>}
+
    </section>
   </section>
   <footer className="designer-credit"><span>設計</span><strong>DAI YI SYUAN</strong></footer>

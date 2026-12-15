@@ -1,0 +1,20 @@
+.land-workspace section[id^="case-"]{scroll-margin-top:1.25rem}
+.land-workspace .quick-intake{display:grid;gap:14px;max-width:760px}
+.land-workspace .quick-intake .field{display:grid;gap:5px;margin:0;min-width:0}
+.land-workspace .quick-intake .field small{margin-inline-start:6px;font-weight:400;color:#4b5664}
+.land-workspace .quick-intake :is(input,textarea){width:100%;min-height:44px;box-sizing:border-box}
+.land-workspace .quick-intake #owner-area-hint{margin:-6px 0 2px}
+.land-workspace .action-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.land-workspace .action-pair .launch-card{display:grid;align-content:start;justify-items:start;gap:8px;padding:16px;border:1px solid #cbd5e1;border-radius:10px}
+.land-workspace .action-pair .launch-card p{margin:0 0 6px}
+.land-workspace .action-pair .launch-card :is(div,textarea){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.land-workspace .action-pair .start-research{min-height:44px}
+.land-workspace .ux-utilities{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.land-workspace #case-report .export-toolbar{justify-content:flex-start;margin:10px 0 14px}
+@media(max-width:680px){
+ .land-workspace .action-pair{grid-template-columns:minmax(0,1fr)}
+ .land-workspace .workflow-steps a{min-width:0;word-break:normal}
+}
+.land-workspace .quick-intake textarea{min-height:64px}
+.land-workspace #case-report .blank-report-preview{padding-inline:var(--home-panel-padding,0)}
+.land-workspace #case-report .export-toolbar p{flex-basis:100%;text-align:left;margin:0}
