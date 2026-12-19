@@ -12,19 +12,35 @@ const rows=[150,160,200,0].map((car,i)=>({id:'t'+i,date:'2026-05-12',project_id:
   building_area_m2:40/.3025,parking_area_m2:10/.3025,parking_spaces:1,parking_price_wan:car||null,parking_type:'坡道平面',total_price_wan:1500+car,url:'https://lvr.land.moi.gov.tw/test'}));
 const g={case_name:'測試案',market_scope:scope,transactions:rows};
 const audit=calculateComparable(g);
-assert.equal(audit.owner.transaction_count,4);
+assert.equal(audit.owner.transaction_count,3);
 assert.equal(audit.owner.housing_count,3);
 assert.deepEqual(audit.owner.parking_by_type['坡道平面'],{mean:170,spaces:3});
 assert.deepEqual(parkingStats(audit.owner),{mean:170,spaces:3});
 const variant=(i,fields)=>calculateComparable({...g,transactions:rows.map((r,j)=>i===j?{...r,...fields}:r)});
 assert.equal(variant(0,{parking_price_wan:null}).owner.housing_count,2);
-assert.equal(variant(0,{parking_price_wan:null}).owner.transaction_count,4);
-assert.equal(variant(0,{status:'cancelled'}).owner.transaction_count,3);
-assert.equal(variant(0,{id:'t1'}).owner.transaction_count,3);
-assert.equal(variant(0,{date:'2027-01-01'}).owner.transaction_count,3);
+assert.equal(variant(0,{parking_price_wan:null}).owner.transaction_count,3);
+assert.equal(variant(0,{status:'cancelled'}).owner.transaction_count,2);
+assert.equal(variant(0,{id:'t1'}).owner.transaction_count,2);
+assert.equal(variant(0,{date:'2027-01-01'}).owner.transaction_count,2);
 assert.equal(variant(0,{date:'2026-12',date_precision:'month'}).owner.transaction_count,null);
 assert.equal(parkingStats(variant(0,{parking_type:'機械'}).owner).spaces,2);
 assert.equal(parkingStats(variant(0,{parking_spaces:2,parking_price_wan:310}).owner).mean,167.5);
+assert.equal(audit.owner.before_filter_count,4);
+assert.equal(audit.owner.excluded_count,1);
+assert.deepEqual(audit.owner.transaction_ids,['t0','t1','t2']);
+assert.equal(variant(0,{special:true}).owner.transaction_count,2);
+assert.equal(variant(0,{floor:null}).owner.transaction_count,null);
+assert.equal(variant(0,{special:null}).owner.transaction_count,null);
+assert.equal(variant(0,{floor:11,floor_text:'十一層'}).owner.transaction_count,3);
+assert.equal(variant(0,{floor:2,raw_value:'115-01\n11樓\n1,200 萬'}).owner.transaction_count,3);
+assert.equal(variant(0,{floor:2,floors:[2,1]}).owner.transaction_count,2);
+assert.equal(variant(0,{floor:2,floor_text:'一層，二層'}).valid_count,2);
+assert.equal(variant(0,{floor:2,raw_value:'115-01\n1,2樓\n1,500 萬'}).owner.transaction_count,2);
+assert.equal(variant(0,{floor:2,floor_text:'1+2樓'}).owner.transaction_count,2);
+const overlap=variant(3,{special:true});
+assert.equal(overlap.owner.excluded_count,1);
+assert.equal(overlap.owner.filter_exclusions[0].reasons.length,2);
+assert.equal(variant(3,{floor:3,use:'辦公室'}).owner.transaction_count,4);
 const group={...g,transactions:rows.map(x=>({...x,parking_price_wan:null,parking_area_m2:null})),
  market_scope:{...scope,source_basis:'591'},filtered_591:{count:3,pagination_complete:true,url:'https://market.591.com.tw/123/price?year=115&trans_type=1',rows:rows.slice(0,3).map((x,i)=>({
  id:x.id,date:x.date,use:x.use,unit_price_591:55+i,parking_price_591:i?x.parking_price_wan:null,
@@ -36,12 +52,25 @@ assert.match(out.report_text,/車位成交位數：2位/);
 assert.match(out.report_text,/成交價格：56萬/);
 assert.equal(calculateComparable(group).valid_count,0);
 const pre={...group,market_scope:{...group.market_scope,market_type:'presale'},transactions:group.transactions.map(r=>({...r,market_type:'presale'})),filtered_591:{...group.filtered_591,url:'https://market.591.com.tw/123/price?trans_type=2'}};
-assert.equal(calculateComparable(pre).owner.transaction_count,4);
+assert.equal(calculateComparable(pre).owner.transaction_count,3);
 assert.equal(calculateComparable(pre).owner.housing_count,3);
+const extraOffice={...pre,transactions:pre.transactions.map((r,i)=>i===3?{...r,use:'辦公室',floor:4}:r)};
+assert.equal(calculateComparable(extraOffice).owner.transaction_count,3);
+assert.equal(calculateComparable({...extraOffice,market_scope:{...extraOffice.market_scope,count_basis:'all_valid'}}).owner.transaction_count,4);
+const flaggedPage={...group,filtered_591:{...group.filtered_591,rows:group.filtered_591.rows.map((r,i)=>i===1?{...r,raw_value:'115-05\n1,2樓\n'+r.raw_value}:r)}};
+const checked=calculateComparable(flaggedPage);
+assert.deepEqual([checked.owner.selected_count,checked.owner.transaction_count,checked.owner.housing_count,checked.owner.parking_by_type['坡道平面'].mean],[3,2,2,200]);
+const filteredReport={...report,research_evidence:{comparables:[flaggedPage]}};
+assert.match(reportForOutput(filteredReport).report_text,/591指定頁3筆，剔除一樓（含連層）及特殊交易1筆，採計2筆/);
+assert.equal(ownerRows(filteredReport)[0].note,'115年成交2筆');
+const blank=calculateComparable({...g,transactions:rows.map(r=>({...r,special:true}))});
+assert.equal(blank.owner.transaction_count,0);
+assert.equal(blank.owner.unit_mean,null);
+assert.equal(blank.owner.housing_count,0);
 assert.equal(calculateComparable({...pre,market_scope:{...pre.market_scope,count_basis:'selected'}}).owner.transaction_count,3);
 assert.equal(calculateComparable({...group,filtered_591:{...group.filtered_591,pagination_complete:false}}).calculation_complete,false);
 assert.equal(ownerRows(report)[0].owner.transaction_count,3);
-assert.equal(calculateComparable({...group,market_scope:{...group.market_scope,count_basis:'all_valid'}}).owner.transaction_count,4);
+assert.equal(calculateComparable({...group,market_scope:{...group.market_scope,count_basis:'all_valid'}}).owner.transaction_count,3);
 for(const edit of [{count:4},{pagination_complete:false},{url:'https://market.591.com.tw/123/price?year=114'},{rows:[...group.filtered_591.rows.slice(1),group.filtered_591.rows[2]]}]){
  assert.equal(calculateComparable({...group,filtered_591:{...group.filtered_591,...edit}}).owner.transaction_count,null);
 }
@@ -54,4 +83,6 @@ assert.deepEqual(['D19','E19','G19','H19','J19'].map(k=>c(k).value),['成屋\n�
 assert.equal(c('G19').numFmt,'0"萬/坪"');
 assert.equal(c('H19').numFmt,'0"萬"');
 assert.ok(OWNER_DATA_POLICY.includes('filtered_591'));
+assert.ok(OWNER_DATA_POLICY.includes('剔除一樓及特殊交易'));
+assert.match(c('J19').note,/剔除一樓/);
 console.log('Independent transaction, housing, parking and selected-platform checks passed.');
