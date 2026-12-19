@@ -176,7 +176,7 @@ assert.equal(noSource.getCell('I19').value,'待複核','numbers must never imply
 const detailed=await load({report_text:reportText.replace('案子規劃：偉築建設','房型：2-3房\n坪數：29-42坪\n全案有效成交筆數：167筆\n近半年有效成交筆數：30筆（2026年4月至9月）\n銷售率：待複核；可售戶數未確認\n月均成交量：5筆\n案子規劃：偉築建設')});
 assert.equal(detailed.getCell('I19').value,'實價登錄');
 assert.match(detailed.getCell('J19').value,/期間筆數待複核/);
-assert.match(detailed.getCell('J19').value,/銷售率：待複核/);
+assert.doesNotMatch(detailed.getCell('J19').value,/銷售率：待複核/);
 console.log('Reference layout, missing-price preservation and explicit source checks passed.');
 
 const linkedBuffer=await buildLandEvaluationExcelBuffer({report_text:reportText},{parcelLookup:{official_map_url:'https://maps.nlsc.gov.tw/goland/F/195201110000/EMAP_B/DMAPS'}});
@@ -264,10 +264,10 @@ const directionsText=reportText.replace('臨路條件：三面臨路','臨路條
 08｜競案分級與市場行情`);
 const directionsSheet=await load({report_text:directionsText});
 assert.match(directionsSheet.getCell('B6').value,/甲路10米。南側乙路20米/);
-assert.match(directionsSheet.getCell('C9').value,/交通噪音/);
-assert.match(directionsSheet.getCell('C10').value,/門廳與車道/);
-assert.match(directionsSheet.getCell('C11').value,/採光隱私/);
-assert.match(directionsSheet.getCell('C12').value,/改變視野/);
+assert.match(directionsSheet.getCell('C9').note,/交通噪音/);
+assert.match(directionsSheet.getCell('C10').note,/門廳與車道/);
+assert.match(directionsSheet.getCell('C11').note,/採光隱私/);
+assert.match(directionsSheet.getCell('C12').note,/改變視野/);
 const overflowBook=new ExcelJS.Workbook();await overflowBook.xlsx.load(await buildLandEvaluationExcelBuffer({report_text:fiveCaseText}));
 assert.ok(overflowBook.getWorksheet('成交統計').getSheetValues().flat().includes('武泰臻愛'),'fifth comparable must survive in complete statistics');
 assert.equal(overflowBook.worksheets[0].getCell('C23').value,'武泰臻愛');
@@ -309,23 +309,23 @@ const annual={case_name:project,market_scope:{project_id:project,market_type:'pr
  transactions:[1700,1820,1940].map((total,i)=>({id:'case-'+i,project_id:project,market_type:'presale',use:'住宅',date:'2026-05-02',status:'valid',special:false,floor:3,total_price_wan:total,building_area_m2:40/.3025,parking_area_m2:10/.3025,parking_price_wan:[180,185,240][i],parking_spaces:1,parking_type:'坡道平面',url:'https://lvr.land.moi.gov.tw/a'}))};
 const verifiedInput={research_date:'2026-05-29',report_text:reportText,research_evidence:{comparables:[annual]}};
 const verifiedSheet=await load(verifiedInput);
-assert.equal(verifiedSheet.getCell('G19').value,'53.9444萬/坪');
-assert.equal(verifiedSheet.getCell('H19').value,'210萬／位');
+assert.equal(verifiedSheet.getCell('G19').value,53.9444);
+assert.equal(verifiedSheet.getCell('H19').value,201.6667);
 assert.match(verifiedSheet.getCell('J19').value,/^115年成交3筆/);
 assert.equal(verifiedSheet.getCell('G20').value,'未取得期間均價');
 const {reportForOutput}=await import('../lib/reportData.mjs');
-assert.match(reportForOutput(verifiedInput).report_text,/成交價格：53.9444萬／坪/);
+assert.match(reportForOutput(verifiedInput).report_text,/成交價格：54萬／坪/);
 assert.doesNotMatch(reportForOutput(verifiedInput).report_text,/成交價格：住宅約60萬/);
 
 const previousYear={...verifiedInput,research_date:'2027-02-01',research_evidence:{comparables:[{...annual,market_scope:{...annual.market_scope,date_to:'2026-12-31'}}]}};
 const rounded={...previousYear,report_text:reportText.replace('案子規劃：偉築建設','累計已售戶數：55戶\n全案戶數：66戶\n銷售率：97%\n坪數：18.4–25.6坪\n案子規劃：偉築建設')};
 const priorSheet=await load(rounded);
 assert.equal(priorSheet.getCell('F19').value,'18-26坪');
-assert.match(priorSheet.getCell('J19').value,/115年成交3筆\n銷售率：83%\n已售／全案：55戶／66戶/);
+assert.match(priorSheet.getCell('J19').value,/83%，55\|66\n115年成交3筆/);
 assert.match(reportForOutput(rounded).report_text,/銷售率：83%/);
 assert.doesNotMatch(reportForOutput(rounded).report_text,/銷售率：97%/);
 const recordsOnly={...rounded,report_text:rounded.report_text.replace('累計已售戶數：55戶','全案成交筆數：55筆')};
-assert.match((await load(recordsOnly)).getCell('J19').value,/銷售率：待複核/);
+assert.doesNotMatch((await load(recordsOnly)).getCell('J19').value,/%|銷售率/);
 const stale={...verifiedInput,research_date:'2026-09-01'};
 assert.equal((await load(stale)).getCell('G19').value,'未取得期間均價');
 

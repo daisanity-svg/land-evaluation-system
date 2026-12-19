@@ -13,7 +13,7 @@ const text=fixture.replace('市場行情總結：待複核',cases+'\n市場行�
 assert.deepEqual(validateTemplate(text),[]);
 const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(await buildLandEvaluationExcelBuffer({report_text:text}));
 assert.deepEqual([19,20,21].map(n=>workbook.worksheets[0].getCell('C'+n).value),['甲案','乙案','丙案']);
-assert.equal(workbook.getWorksheet('成交統計').rowCount,25);
+assert.equal(workbook.getWorksheet('成交統計').rowCount,37);
 const empty=new ExcelJS.Workbook();await empty.xlsx.load(await buildLandEvaluationExcelBuffer({report_text:fixture}));
 assert.match(String(empty.getWorksheet('成交統計').getCell('C2').value),/不是零成交/);
 assert.ok(assessReportQuality({report_text:fixture.replace('建議成交價格：30萬／坪','建議成交價格：30萬／坪，僅壓力測試')}).missing_core_fields.some(x=>x.includes('試算假設')));
